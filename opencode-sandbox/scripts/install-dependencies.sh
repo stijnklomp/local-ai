@@ -9,8 +9,8 @@ set -euo pipefail
 # Written and tested on Debian 13. Docker supports local sandboxes on
 # Ubuntu 24.04+; other Debian-family systems usually work but are untested.
 
-AGENTMEMORY_VERSION="0.9.32"
-DOCKER_SANDBOX_VERSION="0.51.0"
+AGENTMEMORY_VERSION="0.9.35"
+DOCKER_SANDBOX_VERSION="0.56.0"
 
 SKIP_DOCKER_SANDBOX=false
 SKIP_AGENTMEMORY=false
@@ -55,8 +55,8 @@ if [ "$SKIP_DOCKER_SANDBOX" = false ]; then
 
   SBX_ARCH="$(dpkg --print-architecture)"
   case "$SBX_ARCH" in
-    amd64) SBX_SHA256="a0dcfdbd03e1df885c3b126814fc4f7aa518baf1ba0d3f0419b9e6a94a5616d1" ;;
-    arm64) SBX_SHA256="80b7eaa6aabb138dc0b9c3cd1be6920d01ec7035ff84b5fe0a9f2586eabd3127" ;;
+    amd64) SBX_SHA256="3c21d2aa7303861ae0a6b11d2237f823275ef7b7a6e0fc71893bf54ec1519e87" ;;
+    arm64) SBX_SHA256="44f74cfffc080b4f7a219b90a87203f220cbf93a72e9679a4ae98a05b12e6c39" ;;
     *)
       echo "Error: unsupported architecture \"$SBX_ARCH\"; Docker Sandboxes publishes amd64 and arm64." >&2
       exit 1

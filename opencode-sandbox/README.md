@@ -8,7 +8,7 @@ One-time host setup, from this directory:
 
 | Step | Command | Notes |
 | ---- | ------- | ----- |
-| 1 | `./scripts/install-dependencies.sh` | Installs sbx 0.51.0 (SHA-256 verified) and agentmemory 0.9.32, and checks KVM. Calls sudo itself; do not run it with sudo. Flags: `--skip-docker-sandbox`, `--skip-agentmemory`. |
+| 1 | `./scripts/install-dependencies.sh` | Installs sbx 0.56.0 (SHA-256 verified) and agentmemory 0.9.35, and checks KVM. Calls sudo itself; do not run it with sudo. Flags: `--skip-docker-sandbox`, `--skip-agentmemory`. |
 | 2 | `sbx login` | One-time Docker OAuth sign-in; `sbx run` needs it. |
 | 3 | `cp agentmemory.env ~/.agentmemory/.env` | Optional: step 4 installs this file automatically. Manual copy is only needed if you skip `sync-config.sh`. |
 | 4 | `./scripts/sync-config.sh` | Copies this repo's OpenCode config into `~/.config/opencode`. Required before the first launch. Also installs/enables the `agentmemory-ollama-proxy` systemd user unit and the weekly `agentmemory-snapshot` timer, replaces `~/.agentmemory/.env` from `agentmemory.env` after backing it up, and pulls/validates the `qwen3-embedding:0.6b` model, including its vector width (pass `--skip-agentmemory-env` to opt out of the env replacement). |
@@ -32,16 +32,16 @@ After changing files in this repo:
 | Skills in the sbx shared store | manage them on the host with `sbx skills add` / `sbx skills update`; new entries appear at the next sandbox start, updated contents at the next OpenCode session |
 | Your own skills in `~/.config/opencode/skills` | edit them on the host; they are read live from the read-only host mount through the `skills` config field |
 | the GitHub binding or sbx credential state | re-run `./scripts/setup-github-credential.sh`; restart sandboxes that started before the change (`sbx stop <name>`) |
-| `opencode-sandbox.yaml`, `opencode-sandbox.dockerfile` | Remove the sandbox (`sbx rm <name>`) and relaunch |
+| `opencode-sandbox.yaml`, `opencode-sandbox.dockerfile` | Remove the sandbox (`sbx rm --force <name>`) and relaunch |
 | `agentmemory.env` | Restart the host server through the wrapper (`./scripts/agentmemory-host.sh stop`, then `./scripts/agentmemory-host.sh`); the sandbox reads only the secret written by the launcher, so no sandbox rebuild is needed |
-| An existing sandbox created with the v2 kit | v2 sandboxes cannot be updated in place: `sbx rm <name>`, then relaunch once |
+| An existing sandbox created with the v2 kit | v2 sandboxes cannot be updated in place: `sbx rm --force <name>`, then relaunch once |
 
 The kit is built and applied only when a sandbox is created. `./scripts/sync-config.sh` runs on the host only, never inside the sandbox.
 
 ## Install details
 
 - Written for Debian-family Linux, tested on Debian 13. Docker officially supports Ubuntu 24.04+; the pinned `ubuntu2404` package also runs on Debian, but other distributions are untested.
-- The script detects `amd64`/`arm64`, skips the download when `sbx` 0.51.0 or newer is already installed, and otherwise verifies the release artifact against a pinned SHA-256 before installing it.
+- The script detects `amd64`/`arm64`, skips the download when `sbx` 0.56.0 or newer is already installed, and otherwise verifies the release artifact against a pinned SHA-256 before installing it.
 - Local sandboxes need KVM. The script adds you to the `kvm` group when needed; sign out and back in (or run `newgrp kvm`) afterwards. Inside a VM, nested virtualization must be enabled.
 
 ## Running OpenCode
@@ -54,7 +54,7 @@ local-ai/opencode-sandbox/scripts/run-opencode-in-docker-sandbox.sh
 
 - The launcher derives the sandbox name from the project directory name: lowercased, invalid characters replaced by hyphens, truncated to 63 characters (`/home/me/My App` → `my-app`). Two projects with the same sanitized directory name share one sandbox; rename one of the directories if that is a problem.
 - It resolves the agentmemory secret, writes `~/.config/opencode/agentmemory-secret` (mode 0600), and health-checks the host agentmemory server on `:3111`. A missing or unreachable agentmemory only prints a note; the sandbox still starts.
-- The first run pulls the base image, boots the VM and builds the kit, which installs OpenCode 2.2.6 and agentmemory 0.9.32 into the image, so it takes minutes. Later runs attach to the existing sandbox with the same name.
+- The first run pulls the base image, boots the VM and builds the kit, which installs OpenCode 2.5.1 and agentmemory 0.9.35 into the image, so it takes minutes. Later runs attach to the existing sandbox with the same name.
 - The launcher passes `--kit-arg home="$HOME"` when it creates a sandbox, so the kit config adapts to the host user. Always use the launcher instead of calling `sbx run` on the kit directory directly.
 - The launcher starts OpenCode with `--auto` (`sbx run ... -- --auto`), so the sandboxed agent auto-approves every permission that is not explicitly denied and works without confirmation prompts. `deny` rules in `opencode.json` still apply; the sandbox itself is the safety boundary that makes unattended execution safe.
 
@@ -103,7 +103,7 @@ EOF
 chmod 600 ~/.config/opencode/websearch.env
 ```
 
-One `VAR=value` per line; the built-in providers use `TAVILY_API_KEY`, `EXA_API_KEY`, `FIRECRAWL_API_KEY`, `PARALLEL_API_KEY` and `TINYFISH_API_KEY`. The image exports the file into the sandbox environment at shell start-up, and the kit's network allowlist covers all provider domains so `websearch.provider: "random"` can fail over between them. The export block lives in `opencode-sandbox.dockerfile` and the domains in `opencode-sandbox.yaml`, so changing either needs a new sandbox (`sbx rm <name>`, then relaunch); editing `websearch.env` itself needs only a restart of OpenCode. The file lives outside the repo, is ignored by `sync-config.sh` and is never committed. `/connect` in the TUI is an alternative that stores a key inside the sandbox.
+One `VAR=value` per line; the built-in providers use `TAVILY_API_KEY`, `EXA_API_KEY`, `FIRECRAWL_API_KEY`, `PARALLEL_API_KEY` and `TINYFISH_API_KEY`. The image exports the file into the sandbox environment at shell start-up, and the kit's network allowlist covers all provider domains so `websearch.provider: "random"` can fail over between them. The export block lives in `opencode-sandbox.dockerfile` and the domains in `opencode-sandbox.yaml`, so changing either needs a new sandbox (`sbx rm --force <name>`, then relaunch); editing `websearch.env` itself needs only a restart of OpenCode. The file lives outside the repo, is ignored by `sync-config.sh` and is never committed. `/connect` in the TUI is an alternative that stores a key inside the sandbox.
 
 ### GitHub access
 
@@ -156,19 +156,19 @@ SCOPE      TARGETS       ENV                PLACEHOLDER               SECRET
 
 OpenCode 2 reads `OPENCODE_API_KEY` natively as an environment connection to its `opencode` (Console) integration, and the `opencode-go` provider uses that integration. sbx injects a generated `sbx-cs-...` placeholder into every sandbox created after the secret exists, so no `auth.json` write, `/connect` step or stored credential is needed. The proxy substitutes the real key on requests to `opencode.ai`; the sandbox only sees the `PLACEHOLDER`. `sbx secret ls` masks the stored value in the `SECRET` column; that column staying populated confirms the secret is stored.
 
-Custom secrets apply only to sandboxes created after they are stored. Recreate an existing sandbox after adding the secret (`sbx rm <name>`, then relaunch); the same applies after changing the key. Without the secret the variable stays unset, OpenCode starts without the Console/Go connection, and the provider remains unavailable. Do not run `/connect` for this key: it stores the real key inside the sandbox database instead of using the proxy.
+Custom secrets apply only to sandboxes created after they are stored. Recreate an existing sandbox after adding the secret (`sbx rm --force <name>`, then relaunch); the same applies after changing the key. Without the secret the variable stays unset, OpenCode starts without the Console/Go connection, and the provider remains unavailable. Do not run `/connect` for this key: it stores the real key inside the sandbox database instead of using the proxy.
 
 ### OpenCode 2 specifics
 
 - `opencode.json` uses the native OpenCode 2 format: `providers`, `mcp.servers`, an ordered `permissions` array, `policies` (provider allowlist) and `update: "disable"`. OpenCode 2 still normalizes the v1 shapes, but this repo keeps the native format. Do not point an OpenCode 1 installation at this config; keep v1 usage on a separate config file.
-- The sandbox image bakes in the pinned OpenCode 2 CLI and agentmemory (`@opencode/cli` 2.2.6 and `@agentmemory/agentmemory` 0.9.32, pinned in `opencode-sandbox.yaml`) at build time; there are no create-time npm installs. OpenCode 2 is distributed separately from OpenCode 1: `@opencode/cli` is the v2 package, while `opencode-ai` is v1.
+- The sandbox image bakes in the pinned OpenCode 2 CLI and agentmemory (`@opencode/cli` 2.5.1 and `@agentmemory/agentmemory` 0.9.35, pinned in `opencode-sandbox.yaml`) at build time; there are no create-time npm installs. OpenCode 2 is distributed separately from OpenCode 1: `@opencode/cli` is the v2 package, while `opencode-ai` is v1.
 - The image's persistent shell block sets `OPENCODE_CONFIG` to the host `opencode.json`; OpenCode's writable config directory stays at `/home/agent/.config/opencode`. The config loads the host global `AGENTS.md` through the `instructions` field (`{env:OPENCODE_SANDBOX_HOST_HOME}/.config/opencode/AGENTS.md`) and host custom skills through the `skills` field (`{env:OPENCODE_SANDBOX_HOST_HOME}/.config/opencode/skills`). The kit's `agent-context@2` capability writes a separate sandbox-only `AGENTS.md` at `/home/agent/.config/opencode/AGENTS.md`.
 - Credentials live in the server's SQLite database (`~/.local/share/opencode/opencode.db`); the legacy `auth.json` is imported only during the V1-to-V2 migration. The OpenCode Console key therefore arrives as the `OPENCODE_API_KEY` environment connection (see [OpenCode (Console) access](#opencode-console-access)), not as an auth file.
-- OpenCode 1 plugin implementations do not run in OpenCode 2. `plugins/agentmemory-capture.ts` is written against the OpenCode 2 plugin API (`@opencode/plugin` 2.2.6) and is loaded from the global `~/.config/opencode/plugins/` directory.
+- OpenCode 1 plugin implementations do not run in OpenCode 2. `plugins/agentmemory-capture.ts` is written against the OpenCode 2 plugin API (`@opencode/plugin` 2.5.1) and is loaded from the global `~/.config/opencode/plugins/` directory.
 - The agentmemory MCP server sets `codemode: false` so its tools stay on the model's native tool list as `agentmemory_memory_*`; `/recall` and `/remember` and the tool deny rules depend on those names.
 - `websearch.provider` is pinned to `"random"`, so the first search in a fresh sandbox does not stop to ask which search provider to use. In `random` mode OpenCode keeps one provider per session and retries with another available provider when one returns HTTP 429 — this automatic failover exists only in `random` mode, so pinning a provider ID (`exa`, `firecrawl`, `parallel`, `tavily`, `tinyfish`) means a rate-limited provider keeps failing until its quota resets. Remove the key to get the selection prompt back; provider keys are covered in [Websearch provider keys](#websearch-provider-keys).
 - Project-local skills can be added with the `skills` config field; see `examples/opencode_project_skills_path_example.json`.
-- The capture plugin is written against the 2.2.6 plugin API. It subscribes to session lifecycle, permission and filesystem events and registers prompt, context, compaction and tool-execute hooks to feed agentmemory; the v1-only `command.executed` observation has no v2 equivalent. While a conversation has no assistant turn yet — a new session, or the segment after `/clear` — it also injects a title-only pointer to recent sessions in the same project, so the agent knows memory exists without receiving their content.
+- The capture plugin is written against the 2.5.1 plugin API. It subscribes to session lifecycle, permission and filesystem events and registers prompt, context, compaction and tool-execute hooks to feed agentmemory; the v1-only `command.executed` observation has no v2 equivalent. While a conversation has no assistant turn yet — a new session, or the segment after `/clear` — it also injects a title-only pointer to recent sessions in the same project, so the agent knows memory exists without receiving their content.
 
 ## Local models
 
@@ -270,7 +270,7 @@ The proxy only rewrites `POST .../chat/completions`; every other path and method
 
 ### API secret
 
-agentmemory v0.9.32 authenticates its REST API. On first start it generates a 32-byte random secret and writes it to `~/.agentmemory/secret` (mode 0600); that file, not `~/.agentmemory/.env`, is the normal source. On every launch, the launcher resolves the host secret (`AGENTMEMORY_SECRET` from the environment, else from `~/.agentmemory/.env`, else from `~/.agentmemory/secret`) and writes it to `~/.config/opencode/agentmemory-secret` (mode 0600), inside the read-only host config mount. The image's persistent shell block exports it from there at shell start-up so the MCP client, the capture plugin and the compression-retry worker can authenticate. Deleting `~/.agentmemory/secret` rotates the secret; re-run the launcher and restart the sandbox after that.
+agentmemory v0.9.35 authenticates its REST API. On first start it generates a 32-byte random secret and writes it to `~/.agentmemory/secret` (mode 0600); that file, not `~/.agentmemory/.env`, is the normal source. On every launch, the launcher resolves the host secret (`AGENTMEMORY_SECRET` from the environment, else from `~/.agentmemory/.env`, else from `~/.agentmemory/secret`) and writes it to `~/.config/opencode/agentmemory-secret` (mode 0600), inside the read-only host config mount. The image's persistent shell block exports it from there at shell start-up so the MCP client, the capture plugin and the compression-retry worker can authenticate. The image entrypoint also starts `scripts/agentmemory-loopback-proxy.mjs`, which forwards `127.0.0.1:3111` to `host.docker.internal:3111`: agentmemory 0.9.35+ refuses to send the secret over plain HTTP to a non-loopback host, so `AGENTMEMORY_URL` points at the loopback address. Deleting `~/.agentmemory/secret` rotates the secret; re-run the launcher and restart the sandbox after that.
 
 ### Snapshots and retention
 
@@ -313,7 +313,7 @@ agentmemory advertises its full tool set regardless of which features are enable
 | Launcher says `~/.config/opencode does not exist` | Run `./scripts/sync-config.sh`. |
 | KVM error when starting a sandbox | Enable hardware virtualization in the BIOS/UEFI (and nested virtualization when inside a VM); check `lsmod \| grep kvm` and that your user is in the `kvm` group (`newgrp kvm` after a group change). |
 | Sandbox cannot reach `172.17.0.1:11434`/`:8080` | A host network preset can deny the gateway even though the kit allowlists it. Allow it for this sandbox (`sbx policy allow network --sandbox <name> 172.17.0.1:11434,172.17.0.1:8080`) or switch those `baseURL`s to `http://host.docker.internal:<port>/v1` (the kit allows `localhost:11434`/`localhost:8080`; `host.docker.internal` does not resolve on the host). |
-| Config edits don't show up in the sandbox | Run `./scripts/sync-config.sh` and restart OpenCode. For `opencode-sandbox.yaml` or `opencode-sandbox.dockerfile` changes, recreate the sandbox: `sbx rm <name>`, then relaunch. `agentmemory.env` changes need only a host agentmemory restart (see the next row). |
+| Config edits don't show up in the sandbox | Run `./scripts/sync-config.sh` and restart OpenCode. For `opencode-sandbox.yaml` or `opencode-sandbox.dockerfile` changes, recreate the sandbox: `sbx rm --force <name>`, then relaunch. `agentmemory.env` changes need only a host agentmemory restart (see the next row). |
 | `agentmemory.env` changes don't take effect | agentmemory runs on the host, not in the sandbox: run `./scripts/sync-config.sh` (it replaces `~/.agentmemory/.env`), then restart the host agentmemory server. No sandbox rebuild is needed. |
 | agentmemory tools missing or reduced | The host server is unreachable; start it with `./scripts/agentmemory-host.sh` or keep working, explicit saves stay sandbox-local (see [agentmemory is optional](#agentmemory-is-optional)). |
 | `agentmemory-host.sh` says the server is already running but was not started by the wrapper | Run `./scripts/agentmemory-host.sh stop` once (it calls `agentmemory stop`), then start through the wrapper. |
@@ -329,11 +329,11 @@ agentmemory advertises its full tool set regardless of which features are enable
 | Sandbox spool grows in `~/.local/share/opencode-agentmemory-spool/` | The host server was unreachable while a session ran. The plugin retries every 30 s; once `:3111` is healthy the queue drains. Entries older than 7 days are dropped on replay, and the file is capped at 5 MB. |
 | `agentmemory did not become healthy` on start | The supervisor keeps retrying with capped backoff even when the initial start fails; watch `~/.local/state/agentmemory-host/supervisor.log` and `server.log`. `stop` ends the retry loop. |
 | `sync-config.sh` fails with `~/.config/systemd/user/agentmemory-ollama-proxy.service: Permission denied` | The unit file is root-owned (usually from an earlier `sudo` run). The script now replaces it via a temp file + rename when the directory is writable. If the directory itself is root-owned, run `sudo chown -R "$USER:$USER" ~/.config/systemd/user`, then re-run the script. |
-| OpenCode Console/Go asks for `/connect` or shows unauthenticated | The custom secret was added after this sandbox was created, so `OPENCODE_API_KEY` is unset. Recreate the sandbox (`sbx rm <name>`, then relaunch) and do not run `/connect`; see [OpenCode (Console) access](#opencode-console-access). |
+| OpenCode Console/Go asks for `/connect` or shows unauthenticated | The custom secret was added after this sandbox was created, so `OPENCODE_API_KEY` is unset. Recreate the sandbox (`sbx rm --force <name>`, then relaunch) and do not run `/connect`; see [OpenCode (Console) access](#opencode-console-access). |
 | `opencode-sandbox.yaml` sanity check | From this directory: `sbx kit inspect . --kit-arg home="$HOME"`, or `sbx kit validate --kit-arg home="$HOME" .`; v3 source validation may require the build. |
 | Agent asks for approval before a command or edit | Launch via the launcher, which passes `--auto`; direct `sbx run`/dashboard attaches skip the flag. Anything hit by an explicit `deny` in `opencode.json` is blocked rather than prompted. |
 | First search asks which provider to use | `./scripts/sync-config.sh` (the config pins `websearch.provider: "random"`) and restart OpenCode. |
 | `gh auth status` says the token is invalid | No stored credential or no approved binding: run `./scripts/setup-github-credential.sh`, then store a PAT with `sbx secret set github` (see [GitHub access](#github-access)). |
 | `gh` works in one sandbox but not another after adding the secret | The binding is evaluated at sandbox start; restart that sandbox: `sbx stop <name>`, then `sbx exec <name> gh auth status`. |
 | `git push` is denied inside the sandbox | By design; pushes are reserved for the host (see [GitHub access](#github-access)). |
-| Sandbox was created with the old v2 kit | v2 sandboxes cannot be updated in place: `sbx rm <name>`, then relaunch once. |
+| Sandbox was created with the old v2 kit | v2 sandboxes cannot be updated in place: `sbx rm --force <name>`, then relaunch once. |

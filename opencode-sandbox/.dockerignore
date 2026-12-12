@@ -1,6 +1,8 @@
-# The kit builds everything from the base image and the descriptor; nothing
-# in the repository is copied into the image. Keep the build context to the
-# two files the kit frontend needs to read.
+# The kit builds from the base image, the descriptor and the sandbox-side
+# loopback proxy script. Keep the rest of the repository out of the build
+# context.
 *
 !opencode-sandbox.yaml
 !opencode-sandbox.dockerfile
+!scripts/
+!scripts/**

@@ -15,7 +15,7 @@ description: >-
   are mounted from the sbx shared store through the agent-skills capability.
   Launch it via scripts/run-opencode-in-docker-sandbox.sh, which supplies the
   required home argument.
-version: "1.0.0"
+version: "1.1.0"
 licenses: [MIT]
 
 args:
@@ -27,12 +27,12 @@ args:
       --kit-arg home="$HOME". The host's ~/.config/opencode directory is
       mounted at the same absolute path inside the sandbox.
   version:
-    default: "2.2.6"
+    default: "2.5.1"
     pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
     description: OpenCode 2 CLI release to install
     buildArg: OPENCODE_VERSION
   agentmemoryVersion:
-    default: "0.9.32"
+    default: "0.9.35"
     pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
     description: agentmemory MCP client release to install
     buildArg: AGENTMEMORY_VERSION
@@ -139,5 +139,5 @@ capabilities:
 
         - OpenCode config, plugins, commands and custom skills are mounted read-only from the host at `${{ kit.args.home }}/.config/opencode`. Edit them on the host; changes apply without rebuilding this sandbox. The host global `AGENTS.md` is loaded through the `instructions` entry in `opencode.json`.
         - Repository skills installed with `sbx skills add` are mounted from the sbx shared store by the `agent-skills` capability. Custom skills under `~/.config/opencode/skills` are loaded through the `skills` entry in `opencode.json`. Manage both on the host.
-        - The `agentmemory` MCP connects directly to the host agentmemory server at `http://host.docker.internal:3111` (see `AGENTMEMORY_URL`). This is optional: if the host server is not running, the MCP automatically switches to a reduced sandbox-local toolset (explicit saves only, kept inside the sandbox and never synced to the host) and automatic capture pauses. The full toolset and capture resume automatically once the host server is reachable again.
+        - The `agentmemory` MCP reaches the host agentmemory server through the sandbox's loopback forwarder at `http://127.0.0.1:3111` (see `AGENTMEMORY_URL`). This is optional: if the host server is not running, the MCP automatically switches to a reduced sandbox-local toolset (explicit saves only, kept inside the sandbox and never synced to the host) and automatic capture pauses. The full toolset and capture resume automatically once the host server is reachable again.
         - Docker is available inside the sandbox; prefer it for running code. `sudo` is passwordless for the `agent` user.
